@@ -1,64 +1,64 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 import NextAuth from "next-auth";
 import { authConfig } from "@/lib/auth/config";
+import {
+  SIGN_IN_PATH,
+  SITE_ACCESS_API,
+  SITE_ACCESS_COOKIE,
+  basicAuthMatches,
+  safeNextPath,
+  siteAccessConfig,
+  verifySiteToken,
+} from "@/lib/auth/site-access";
 
 const { auth } = NextAuth(authConfig);
 
 /**
- * Site-wide sign-in (HTTP Basic Auth) while the website is not yet public: every page and API route asks the
- * browser for the user name and password in SITE_ACCESS_USER / SITE_ACCESS_PASSWORD (Vercel environment
- * variables, never in the code). The browser remembers them and sends them with the page's own requests.
- * With either variable unset the check is off (local development, or to open the site again).
+ * Site-wide sign-in while the website is not yet public (`lib/auth/site-access.ts`): a visitor without the
+ * sign-in cookie is sent to the OKB sign-in page (/sign-in), and API routes answer 401. The user name and
+ * password are SITE_ACCESS_USER / SITE_ACCESS_PASSWORD (Vercel variables, never in the code); with either
+ * unset the check is off (local development, or to open the site again).
  *
- * Not covered: the Vercel cron job (/api/cron/*, which checks CRON_SECRET itself and cannot send a password),
- * the health probe (/api/health), Next.js assets and the static files skipped by the matcher below.
+ * Not covered: the Vercel cron job (/api/cron/*, which checks CRON_SECRET itself), the health probe
+ * (/api/health), Next.js assets and the static files skipped by the matcher below (the sign-in page needs
+ * its fonts, photo and logos before signing in).
  */
-const REALM = "OKB website";
+const NO_INDEX = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" };
 
-/** Compares in time that does not depend on where the strings differ. */
-function sameText(a: string, b: string): boolean {
-  let diff = a.length ^ b.length;
-  for (let i = 0; i < Math.max(a.length, b.length); i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
-  return diff === 0;
-}
+export default auth(async (request) => {
+  const access = siteAccessConfig();
+  if (!access) return NextResponse.next();
 
-function signedIn(request: NextRequest, user: string, password: string): boolean {
-  const header = request.headers.get("authorization") ?? "";
-  const [scheme, encoded] = header.split(" ");
-  if (scheme?.toLowerCase() !== "basic" || !encoded) return false;
-  let decoded: string;
-  try {
-    decoded = new TextDecoder().decode(Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)));
-  } catch {
-    return false;
+  const { pathname, search } = request.nextUrl;
+  const signedIn =
+    (await verifySiteToken(request.cookies.get(SITE_ACCESS_COOKIE)?.value, access)) ||
+    basicAuthMatches(request.headers.get("authorization"), access);
+
+  if (pathname === SITE_ACCESS_API) return NextResponse.next();
+  // The admin session check every page makes (answers "no session"), so the sign-in page loads without errors.
+  if (pathname === "/api/auth/session" && request.method === "GET" && !signedIn) return NextResponse.next();
+  if (pathname === SIGN_IN_PATH) {
+    if (!signedIn) return NextResponse.next({ headers: NO_INDEX });
+    // Already signed in: go where the sign-in page would have sent them.
+    return NextResponse.redirect(new URL(safeNextPath(request.nextUrl.searchParams.get("next")), request.url));
   }
-  const colon = decoded.indexOf(":");
-  if (colon < 0) return false;
-  // Both compared, so a wrong user name takes as long as a wrong password.
-  const userOk = sameText(decoded.slice(0, colon), user);
-  const passwordOk = sameText(decoded.slice(colon + 1), password);
-  return userOk && passwordOk;
-}
+  if (signedIn) return NextResponse.next();
 
-export default auth((request) => {
-  const user = process.env.SITE_ACCESS_USER?.trim();
-  const password = process.env.SITE_ACCESS_PASSWORD;
-  if (user && password && !signedIn(request, user, password)) {
-    return new NextResponse("Sign in to view the OKB website.", {
-      status: 401,
-      headers: {
-        "WWW-Authenticate": `Basic realm="${REALM}", charset="UTF-8"`,
-        "Cache-Control": "no-store",
-        "X-Robots-Tag": "noindex",
-      },
-    });
+  if (pathname.startsWith("/api/") || request.method !== "GET") {
+    return NextResponse.json(
+      { success: false, error: { code: "UNAUTHORIZED", message: "Sign in to use the OKB website." } },
+      { status: 401, headers: NO_INDEX },
+    );
   }
-  return NextResponse.next();
+  const url = new URL(SIGN_IN_PATH, request.url);
+  const next = safeNextPath(`${pathname}${search}`);
+  if (next !== "/") url.searchParams.set("next", next);
+  return NextResponse.redirect(url, { headers: NO_INDEX });
 });
 
 export const config = {
   matcher: [
     // Pages and API routes; skip the cron job and health probe, Next internals and static assets.
-    "/((?!api/cron|api/health|studies|waterway-tiles|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!api/cron|api/health|studies|waterway-tiles|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?)$).*)",
   ],
 };
