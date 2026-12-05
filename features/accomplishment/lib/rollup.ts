@@ -144,18 +144,33 @@ export function compactVolume(n: number): string {
   return Math.round(n).toLocaleString("en-US");
 }
 
+/**
+ * The District Engineering Office in a record's Office column: "Region V / DPWH CamSur 1st DEO (1st District)"
+ * → "CamSur 1st DEO (1st District)", "REGION VI / CAPIZ 1ST DEO" → "CAPIZ 1ST DEO", "MM2ND DEO" as is; a region
+ * alone ("DPWH REGION V", "NCR") is the Regional Office. Blank when the sheet gives no office.
+ */
+export function deoName(office: string | null | undefined): string {
+  const raw = (office ?? "").trim();
+  if (!raw) return "";
+  const last = raw.split("/").map((part) => part.trim()).filter(Boolean).pop() ?? raw;
+  const name = last.replace(/^DPWH\s+/i, "").trim();
+  if (/^(region\s+[ivx]+(-?[ab])?|ncr|car|nir|barmm|mimaropa)$/i.test(name)) return "Regional Office";
+  if (/^multiple$/i.test(name)) return "Multiple DEOs";
+  return name;
+}
+
 /** CSV of the records on screen, with their region, site and percent. */
 export function toCsv(tree: VisibleRegion[], scale: AccomplishmentData["scale"]): string {
   const cell = (v: unknown) => {
     const s = v === null || v === undefined ? "" : String(v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const lines = [["Region", "Site", "Name", "Type", "Office", "Planned volume (m³)", "Accomplished volume (m³)", "Progress (%)", "Status"]];
+  const lines = [["Region", "Site", "Name", "Type", "Office", "DEO", "Planned volume (m³)", "Accomplished volume (m³)", "Progress (%)", "Status"]];
   for (const r of tree)
     for (const s of r.sites)
       for (const w of s.w) {
         const pct = recordPct(w, scale);
-        lines.push([r.n, s.n, w.n, recordType(w), w.o, String(w.p ?? ""), String(w.v ?? ""), pct === null ? "" : pct.toFixed(1), w.s]);
+        lines.push([r.n, s.n, w.n, recordType(w), w.o, deoName(w.o), String(w.p ?? ""), String(w.v ?? ""), pct === null ? "" : pct.toFixed(1), w.s]);
       }
   return lines.map((l) => l.map(cell).join(",")).join("\n");
 }

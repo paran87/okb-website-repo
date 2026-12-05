@@ -456,7 +456,7 @@ function Dashboard({ data }: { data: PublicAccomplishment }) {
       </p>
 
       {regionOpen ? (
-        <RegionSheet key={regionOpen.key} region={regionOpen} scale={data.scale} initial={openRegion?.initial} onClose={() => setOpenRegion(null)} onShowMap={showOnMap} />
+        <RegionSheet key={regionOpen.key} region={regionOpen} scale={data.scale} types={prefs.types} initial={openRegion?.initial} onClose={() => setOpenRegion(null)} onShowMap={showOnMap} />
       ) : null}
       <WaterwaySheet sel={selection} scale={data.scale} onClose={() => setSelection(null)} onShowMap={showOnMap} />
       {photoIndex !== null ? <PhotoViewer photos={data.photos.latest} index={photoIndex} onClose={() => setPhotoIndex(null)} onIndex={setPhotoIndex} /> : null}

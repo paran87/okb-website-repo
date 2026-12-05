@@ -2,7 +2,8 @@
 
 import { useMemo, useRef, useState } from "react";
 import { ArrowLeft, Camera, ChevronDown, ChevronRight, Download, Loader2, Map as MapIcon, MapPin } from "lucide-react";
-import { recordType, regionLabel, statusCounts, volumeTotals, workStatus, type VisibleRegion } from "@/features/accomplishment/lib/rollup";
+import { deoName, recordType, regionLabel, statusCounts, volumeTotals, workStatus, type RecordType, type VisibleRegion } from "@/features/accomplishment/lib/rollup";
+import { downloadRegionsPdf } from "@/components/public/accomplishment-live/region-pdf";
 import type { AccomplishmentData, AccomplishmentRecord } from "@/features/accomplishment/types";
 import { useFieldPhotos } from "@/components/public/accomplishment-live/data";
 import { PhotoThumb, PhotoViewer } from "@/components/public/accomplishment-live/photo-viewer";
@@ -103,7 +104,7 @@ export function RecordRow({ w, scale, sub, onOpen }: { w: AccomplishmentRecord; 
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold text-[var(--dpwh-text)]">{w.n}</span>
         <span className="block truncate text-xs text-[var(--dpwh-muted)]">
-          {sub ?? [w.x?.city, w.o].filter(Boolean).join(" · ")}
+          {sub ?? [w.x?.city, deoName(w.o)].filter(Boolean).join(" · ")}
           {w.x?.ph ? ` · ${w.x.ph} photo${w.x.ph === 1 ? "" : "s"}` : ""}
         </span>
         <Meter pct={pct} className="mt-1.5 h-1.5 sm:hidden" />
@@ -279,18 +280,22 @@ export function WaterwayDetail({ sel, scale, onShowMap }: { sel: Selection; scal
 export function RegionSheet({
   region,
   scale,
+  types,
   initial,
   onClose,
   onShowMap,
 }: {
   region: VisibleRegion | null;
   scale: Scale;
+  /** Record types shown (named in the PDF). */
+  types: RecordType[];
   initial?: Selection | null;
   onClose: () => void;
   onShowMap: (name: string) => void;
 }) {
   const [selected, setSelected] = useState<Selection | null>(initial ?? null);
   const [closedSites, setClosedSites] = useState<Set<string>>(new Set());
+  const [pdf, setPdf] = useState<"idle" | "busy" | "failed">("idle");
   const label = region ? regionLabel(region) : null;
   const volume = region ? volumeTotals(region.ways) : null;
 
@@ -334,6 +339,32 @@ export function RegionSheet({
         </div>
       ) : (
         <div className="space-y-3">
+          <div className="flex items-center gap-3 rounded-xl border border-[var(--dpwh-border)] bg-white py-2 pl-3 pr-2">
+            <p className="min-w-0 flex-1 text-xs leading-snug text-[var(--dpwh-muted)]">
+              {pdf === "failed" ? (
+                <span className="font-semibold text-[#b42318]">The PDF could not be made. Please try again.</span>
+              ) : (
+                <>Every site and record with its city, DEO, status and silt removed.</>
+              )}
+            </p>
+            <button
+              type="button"
+              disabled={pdf === "busy"}
+              onClick={async () => {
+                setPdf("busy");
+                try {
+                  await downloadRegionsPdf([region], scale, types);
+                  setPdf("idle");
+                } catch {
+                  setPdf("failed");
+                }
+              }}
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-[var(--dpwh-blue-dark)] px-3 text-xs font-bold text-white transition-colors hover:bg-[var(--dpwh-blue)] disabled:opacity-70"
+            >
+              {pdf === "busy" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Download className="size-4" aria-hidden />}
+              {pdf === "busy" ? "Making PDF…" : "Download PDF"}
+            </button>
+          </div>
           {region.sites.map((s) => {
             const open = !closedSites.has(s.n);
             const sv = volumeTotals(s.w);

@@ -8,7 +8,7 @@ import type { AccomplishmentRecord } from "@/features/accomplishment/types";
 import { drainageFeed, logKind, type DrainageEntry } from "@/components/public/accomplishment-live/field-feed";
 import { InfographicSheet } from "@/components/public/accomplishment-live/infographic-sheet";
 import { RegionDropdown } from "@/components/public/accomplishment-live/region-dropdown";
-import { printRegionsPdf } from "@/components/public/accomplishment-live/region-pdf";
+import { downloadRegionsPdf } from "@/components/public/accomplishment-live/region-pdf";
 import { RegionSortToggle, type RegionSort } from "@/components/public/accomplishment-live/picker";
 import { PhotoThumb } from "@/components/public/accomplishment-live/photo-viewer";
 import type { Selection } from "@/components/public/accomplishment-live/regions";
@@ -153,7 +153,7 @@ export function Overview({
             <button
               type="button"
               disabled={!openKeys.size}
-              onClick={() => printRegionsPdf(byRegion.filter((r) => openKeys.has(r.key)), data.scale, prefs.types)}
+              onClick={() => void downloadRegionsPdf(byRegion.filter((r) => openKeys.has(r.key)), data.scale, prefs.types)}
               className="inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg bg-[var(--dpwh-blue-dark)] px-2 text-[11px] sm:px-2.5 sm:text-xs font-bold text-white disabled:opacity-40 sm:ml-auto sm:flex-none"
             >
               <FileDown className="size-4 shrink-0" aria-hidden /> {openKeys.size ? `PDF · ${openKeys.size}` : "PDF"}

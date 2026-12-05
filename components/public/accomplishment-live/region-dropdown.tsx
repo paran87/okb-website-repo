@@ -3,10 +3,10 @@
 import { ChevronRight, Droplets, FileDown, Home, MapPin, Waves, type LucideIcon } from "lucide-react";
 import type { VisibleRegion } from "@/features/accomplishment/lib/rollup";
 import type { AccomplishmentData } from "@/features/accomplishment/types";
-import { printRegionsPdf } from "@/components/public/accomplishment-live/region-pdf";
+import { downloadRegionsPdf } from "@/components/public/accomplishment-live/region-pdf";
 import type { Selection } from "@/components/public/accomplishment-live/regions";
 import { Meter, pctText, recordProgress } from "@/components/public/accomplishment-live/shared";
-import { recordType, regionLabel, type RecordType } from "@/features/accomplishment/lib/rollup";
+import { deoName, recordType, regionLabel, type RecordType } from "@/features/accomplishment/lib/rollup";
 
 export const TYPE_ICON: Record<RecordType, { icon: LucideIcon; label: string; color: string }> = {
   waterway: { icon: Waves, label: "Waterway", color: "var(--dpwh-blue)" },
@@ -46,7 +46,7 @@ export function RegionDropdown({
         <p className="text-[11px] font-semibold text-[var(--dpwh-muted)]">
           {region.ways.length} record{region.ways.length === 1 ? "" : "s"} · tap one for its details, map and photos
         </p>
-        <button type="button" onClick={() => printRegionsPdf([region], scale, types)} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold text-[var(--dpwh-blue)] hover:bg-white">
+        <button type="button" onClick={() => void downloadRegionsPdf([region], scale, types)} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold text-[var(--dpwh-blue)] hover:bg-white">
           <FileDown className="size-4" aria-hidden /> PDF
         </button>
       </div>
@@ -66,7 +66,7 @@ export function RegionDropdown({
                       <RowIcon type={recordType(w)} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold text-[var(--dpwh-text)]">{w.n}</span>
-                        <span className="block truncate text-[11px] text-[var(--dpwh-muted)]">{[w.x?.city, w.o].filter(Boolean).join(" · ")}</span>
+                        <span className="block truncate text-[11px] text-[var(--dpwh-muted)]">{[w.x?.city, deoName(w.o)].filter(Boolean).join(" · ")}</span>
                         <Meter pct={pct} className="mt-1 h-1" />
                       </span>
                       <span className="w-11 shrink-0 text-right font-display text-base font-bold tabular-nums text-[var(--dpwh-blue-dark)]">{pctText(pct, 0)}</span>
